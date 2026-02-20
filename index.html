@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premium Student Management System</title>
+
+<style>
+
+/* ===== Animated Gradient Background ===== */
+body {
+    font-family: 'Segoe UI', sans-serif;
+    margin: 0;
+    background: linear-gradient(-45deg, #4a90e2, #8e44ad, #27ae60, #e74c3c);
+    background-size: 400% 400%;
+    animation: gradientBG 12s ease infinite;
+}
+
+@keyframes gradientBG {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* ===== Glass Container ===== */
+.container {
+    max-width: 950px;
+    margin: 50px auto;
+    padding: 30px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(15px);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    color: white;
+    animation: fadeIn 0.8s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+h1 {
+    text-align: center;
+}
+
+/* ===== Form ===== */
+.student-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+input {
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    outline: none;
+}
+
+input:focus {
+    box-shadow: 0 0 8px rgba(255,255,255,0.8);
+}
+
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+button:hover {
+    transform: scale(1.08);
+}
+
+#submit-btn {
+    grid-column: span 2;
+    background: #2980b9;
+    color: white;
+}
+
+.delete-btn {
+    background: #e74c3c;
+    color: white;
+}
+
+.edit-btn {
+    background: #27ae60;
+    color: white;
+    margin-right: 5px;
+}
+
+/* ===== Search ===== */
+.search-box {
+    margin-bottom: 15px;
+}
+
+.search-box input {
+    width: 100%;
+}
+
+/* ===== Table ===== */
+.student-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.student-table th, .student-table td {
+    padding: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.3);
+}
+
+.student-table th {
+    background: rgba(0,0,0,0.3);
+}
+
+.student-table tr {
+    animation: slideUp 0.4s ease;
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.no-data {
+    text-align: center;
+    padding: 20px;
+}
+
+/* ===== Toast ===== */
+#toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: #27ae60;
+    color: white;
+    padding: 15px 20px;
+    border-radius: 30px;
+    display: none;
+    font-weight: bold;
+}
+
+/* ===== Dark Mode ===== */
+.dark {
+    background: #111 !important;
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>Premium Student Management System</h1>
+
+<button onclick="toggleDarkMode()">🌙 Toggle Dark Mode</button>
+
+<h3 id="total-count">Total Students: 0</h3>
+
+<div class="student-form">
+<input type="text" id="name" placeholder="Full Name">
+<input type="email" id="email" placeholder="Email">
+<input type="text" id="phone" placeholder="Phone">
+<input type="text" id="course" placeholder="Course">
+<button id="submit-btn" onclick="addStudent()">Add Student</button>
+</div>
+
+<div class="search-box">
+<input type="text" id="search" placeholder="Search by name..." onkeyup="searchStudent()">
+</div>
+
+<table class="student-table">
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Email</th>
+<th>Phone</th>
+<th>Course</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="student-list"></tbody>
+</table>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+
+let editIndex = -1;
+
+document.addEventListener('DOMContentLoaded', loadStudents);
+
+function loadStudents(){
+    const students = JSON.parse(localStorage.getItem('students')) || [];
+    const table = document.getElementById('student-list');
+    table.innerHTML = '';
+
+    document.getElementById("total-count").innerText =
+    "Total Students: " + students.length;
+
+    if(students.length === 0){
+        table.innerHTML = '<tr><td colspan="6" class="no-data">No students found</td></tr>';
+        return;
+    }
+
+    students.forEach((student,index)=>{
+        table.innerHTML += `
+        <tr>
+        <td>${index+1}</td>
+        <td>${student.name}</td>
+        <td>${student.email}</td>
+        <td>${student.phone}</td>
+        <td>${student.course}</td>
+        <td>
+        <button class="edit-btn" onclick="editStudent(${index})">Edit</button>
+        <button class="delete-btn" onclick="deleteStudent(${index})">Delete</button>
+        </td>
+        </tr>`;
+    });
+}
+
+function addStudent(){
+    const name = document.getElementById('name').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const course = document.getElementById('course').value.trim();
+
+    if(!name || !email || !phone || !course){
+        showToast("Fill all fields ❗");
+        return;
+    }
+
+    if(phone.length !== 10 || isNaN(phone)){
+        showToast("Phone must be 10 digits ❗");
+        return;
+    }
+
+    let students = JSON.parse(localStorage.getItem('students')) || [];
+
+    if(editIndex === -1){
+        students.push({name,email,phone,course});
+        showToast("Student Added 🎉");
+    }else{
+        students[editIndex] = {name,email,phone,course};
+        editIndex = -1;
+        document.getElementById('submit-btn').innerText = "Add Student";
+        showToast("Student Updated ✅");
+    }
+
+    localStorage.setItem('students',JSON.stringify(students));
+    clearForm();
+    loadStudents();
+}
+
+function deleteStudent(index){
+    let students = JSON.parse(localStorage.getItem('students')) || [];
+    students.splice(index,1);
+    localStorage.setItem('students',JSON.stringify(students));
+    showToast("Student Deleted 🗑");
+    loadStudents();
+}
+
+function editStudent(index){
+    let students = JSON.parse(localStorage.getItem('students')) || [];
+    document.getElementById('name').value = students[index].name;
+    document.getElementById('email').value = students[index].email;
+    document.getElementById('phone').value = students[index].phone;
+    document.getElementById('course').value = students[index].course;
+
+    editIndex = index;
+    document.getElementById('submit-btn').innerText = "Update Student";
+}
+
+function searchStudent(){
+    const value = document.getElementById('search').value.toLowerCase();
+    const students = JSON.parse(localStorage.getItem('students')) || [];
+    const table = document.getElementById('student-list');
+    table.innerHTML = '';
+
+    students.forEach((student,index)=>{
+        if(student.name.toLowerCase().includes(value)){
+            table.innerHTML += `
+            <tr>
+            <td>${index+1}</td>
+            <td>${student.name}</td>
+            <td>${student.email}</td>
+            <td>${student.phone}</td>
+            <td>${student.course}</td>
+            <td>
+            <button class="edit-btn" onclick="editStudent(${index})">Edit</button>
+            <button class="delete-btn" onclick="deleteStudent(${index})">Delete</button>
+            </td>
+            </tr>`;
+        }
+    });
+}
+
+function clearForm(){
+    document.getElementById('name').value='';
+    document.getElementById('email').value='';
+    document.getElementById('phone').value='';
+    document.getElementById('course').value='';
+}
+
+function toggleDarkMode(){
+    document.body.classList.toggle("dark");
+}
+
+function showToast(message){
+    const toast = document.getElementById("toast");
+    toast.innerText = message;
+    toast.style.display = "block";
+    setTimeout(()=>{ toast.style.display = "none"; },2000);
+}
+
+</script>
+</body>
+</html>
